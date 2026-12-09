@@ -1,0 +1,390 @@
+openapi: 3.1.0
+info:
+  title: Civic Pulse Demo API
+  version: 1.0.0
+  description: Fictional pilot data. A Civic Pulse case ID confirms receipt by Civic Pulse. Official referrals require separate filing.
+servers:
+  - url: /api/v1
+paths:
+  /directory:
+    get:
+      operationId: getDirectory
+      responses:
+        '200':
+          description: Demo areas, issue categories, departments and desk directory
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Directory' }
+  /routing/preview:
+    post:
+      operationId: previewRouting
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Intake' }
+      responses:
+        '200':
+          description: Proposed disposition, routing explanation and active catalog version
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Route' }
+        '400': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+  /cases:
+    post:
+      operationId: createCase
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, format: uuid }
+          description: Use a random UUID per submission. Reuse only when retrying identical input.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Intake' }
+      responses:
+        '201':
+          description: New Civic Pulse case and private tracking code
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Receipt' }
+        '200':
+          description: Replay of matching submission
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Receipt' }
+        '400': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '413': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+  /cases/lookup:
+    post:
+      operationId: trackCase
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Tracking' }
+      responses:
+        '200':
+          description: Private case and event history
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Case' }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /cases/respond:
+    post:
+      operationId: respondToCase
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/Tracking'
+                - type: object
+                  required: [action, version]
+                  properties:
+                    action: { enum: [confirm, reopen, provide_info, record_reference] }
+                    version: { type: integer, minimum: 1 }
+                    note: { type: string, maxLength: 1000 }
+      responses:
+        '200':
+          description: Updated case
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Case' }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+  /demo/session:
+    post:
+      operationId: startDemoDeskSession
+      description: Creates a signed HttpOnly demo cookie for a selected fictional desk.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [desk]
+              properties:
+                desk: { type: string }
+      responses:
+        '200': { description: Demo desk selected }
+        '400': { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: endDemoDeskSession
+      responses:
+        '204': { description: Demo desk signed out }
+  /officer/cases:
+    get:
+      operationId: listDeskCases
+      security: [{ demoDesk: [] }]
+      responses:
+        '200':
+          description: Cases assigned to the selected desk
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Case' }
+        '401': { $ref: '#/components/responses/Error' }
+  /officer/cases/{id}:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: string }
+    get:
+      operationId: getDeskCase
+      security: [{ demoDesk: [] }]
+      responses:
+        '200':
+          description: Case detail
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Case' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+    patch:
+      operationId: updateDeskCase
+      security: [{ demoDesk: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action, version]
+              properties:
+                action: { enum: [acknowledge, start, request_info, resolve, transfer, link_duplicate] }
+                version: { type: integer, minimum: 1 }
+                note: { type: string, maxLength: 1000 }
+                proofReference: { type: string, maxLength: 120 }
+                proofImage: { $ref: '#/components/schemas/Image' }
+                target: { type: string, description: Destination desk or original case ID }
+      responses:
+        '200':
+          description: Updated case
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Case' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '413': { $ref: '#/components/responses/Error' }
+  /public/summary:
+    get:
+      operationId: getPublicSummary
+      description: Counts represent a submission cohort in UTC. Resolution reflects each incident's latest stage. Latest snapshot may lag writes.
+      parameters:
+        - { in: query, name: area, schema: { type: string } }
+        - { in: query, name: category, schema: { type: string } }
+        - { in: query, name: days, schema: { type: integer, enum: [7, 30, 90], default: 30 } }
+      responses:
+        '200':
+          description: Aggregate-only public data. Null totals indicate a suppressed cohort.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Summary' }
+        '400': { $ref: '#/components/responses/Error' }
+components:
+  securitySchemes:
+    demoDesk:
+      type: apiKey
+      in: cookie
+      name: civic_desk
+  responses:
+    Error:
+      description: Request error
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [error]
+            properties:
+              error:
+                type: object
+                required: [message]
+                properties:
+                  message: { type: string }
+  schemas:
+    Directory:
+      type: object
+      required: [district, areas, categories, departments, desks, pilot]
+      properties:
+        district: { type: string }
+        pilot:
+          type: object
+          required: [id, version, mode]
+          properties:
+            id: { type: string }
+            version: { type: string }
+            mode: { const: exercise }
+        areas:
+          type: array
+          items:
+            allOf:
+              - $ref: '#/components/schemas/NamedItem'
+              - type: object
+                required: [kind, bounds, mapLabel, boundary]
+                properties:
+                  kind: { enum: [Municipality, Ward, Gram Panchayat, Village, Block, District] }
+                  mapLabel: { type: string }
+                  boundary:
+                    type: object
+                    required: [type, coordinates]
+                    properties:
+                      type: { enum: [Polygon, MultiPolygon] }
+                      coordinates: { type: array, description: GeoJSON longitude-latitude coordinate arrays }
+                  bounds: { type: array, minItems: 4, maxItems: 4, items: { type: number }, description: "West, south, east, north in degrees" }
+        categories:
+          type: array
+          items:
+            allOf:
+              - $ref: '#/components/schemas/NamedItem'
+              - type: object
+                required: [department, color, keywords]
+                properties:
+                  department: { type: string }
+                  color: { type: string }
+                  keywords: { type: array, items: { type: string } }
+        departments:
+          type: array
+          items: { $ref: '#/components/schemas/NamedItem' }
+        desks:
+          type: array
+          items:
+            allOf:
+              - $ref: '#/components/schemas/NamedItem'
+              - type: object
+                required: [area]
+                properties:
+                  area: { type: [string, 'null'] }
+    NamedItem:
+      type: object
+      required: [id, label]
+      properties:
+        id: { type: string }
+        label: { type: string }
+    Tracking:
+      type: object
+      required: [id, code]
+      properties:
+        id: { type: string }
+        code: { type: string, minLength: 6, maxLength: 64 }
+    Image:
+      type: string
+      maxLength: 1400000
+      description: Base64 data URL for a PNG, JPEG or WebP photo of at most 1 MiB decoded.
+    Intake:
+      type: object
+      required: [description]
+      properties:
+        description: { type: string, minLength: 15, maxLength: 2000 }
+        category: { type: string }
+        department: { type: string }
+        area: { type: string }
+        location: { type: string, maxLength: 160 }
+        coordinates:
+          type: object
+          required: [lat, lng]
+          properties:
+            lat: { type: number, minimum: -90, maximum: 90 }
+            lng: { type: number, minimum: -180, maximum: 180 }
+        image: { $ref: '#/components/schemas/Image' }
+        notifications: { type: boolean, default: false }
+    Route:
+      type: object
+      required: [kind, category, area, desk, reason, version]
+      properties:
+        kind: { enum: [assigned, review, referral] }
+        category: { type: string }
+        area: { type: [string, 'null'] }
+        desk: { type: [string, 'null'] }
+        reason: { type: string }
+        version: { type: string }
+        officialUrl: { type: string, format: uri }
+    Case:
+      type: object
+      required: [id, status, version, description, category, area, desk, route, location, reportedAt, officialReference, duplicateOf, events]
+      properties:
+        id: { type: string }
+        status: { enum: [review, submitted, acknowledged, in_progress, needs_info, resolved, confirmed, reopened, referred, duplicate] }
+        version: { type: integer }
+        description: { type: string }
+        category: { type: string }
+        area: { type: [string, 'null'] }
+        desk: { type: [string, 'null'] }
+        route: { $ref: '#/components/schemas/Route' }
+        location: { type: [string, 'null'] }
+        image:
+          anyOf:
+            - $ref: '#/components/schemas/Image'
+            - type: 'null'
+        reportedAt: { type: string, format: date-time }
+        officialReference: { type: [string, 'null'] }
+        duplicateOf: { type: [string, 'null'] }
+        events:
+          type: array
+          items:
+            type: object
+            required: [status, at, note]
+            properties:
+              status: { type: string }
+              at: { type: string, format: date-time }
+              note: { type: string }
+              proofReference: { type: string }
+              proofImage: { $ref: '#/components/schemas/Image' }
+    Receipt:
+      type: object
+      required: [case, code]
+      properties:
+        case: { $ref: '#/components/schemas/Case' }
+        code: { type: string }
+    Summary:
+      type: object
+      required: [updatedAt, reports, incidents, inProgress, resolved, statuses, categories, trend, medianAcknowledgmentHours, medianResolutionHours, acknowledgmentCount, resolutionCount]
+      properties:
+        updatedAt: { type: [string, 'null'], format: date-time }
+        reports: { type: [integer, 'null'] }
+        incidents: { type: [integer, 'null'] }
+        inProgress: { type: [integer, 'null'] }
+        resolved: { type: [integer, 'null'] }
+        medianAcknowledgmentHours: { type: [number, 'null'] }
+        medianResolutionHours: { type: [number, 'null'] }
+        acknowledgmentCount: { type: [integer, 'null'] }
+        resolutionCount: { type: [integer, 'null'] }
+        statuses:
+          type: array
+          items:
+            type: object
+            required: [label, count]
+            properties:
+              label: { type: string }
+              count: { type: [integer, 'null'] }
+        categories:
+          type: array
+          items:
+            allOf:
+              - $ref: '#/components/schemas/NamedItem'
+              - type: object
+                required: [count, color]
+                properties:
+                  count: { type: integer }
+                  color: { type: string }
+        trend:
+          type: array
+          items:
+            type: object
+            required: [date, reported, resolved]
+            properties:
+              date: { type: string, format: date }
+              reported: { type: [integer, 'null'] }
+              resolved: { type: [integer, 'null'] }

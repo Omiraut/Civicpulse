@@ -1,0 +1,177 @@
+{
+  "id": "suryanagar-exercise",
+  "version": "demo-2026-02",
+  "mode": "exercise",
+  "district": "Suryanagar District",
+  "reviewDesk": "district",
+  "areas": [
+    {
+      "id": "city",
+      "label": "Suryanagar Municipality",
+      "mapLabel": "Suryanagar",
+      "kind": "Municipality",
+      "boundary": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              73.84,
+              18.49
+            ],
+            [
+              73.91,
+              18.49
+            ],
+            [
+              73.91,
+              18.55
+            ],
+            [
+              73.84,
+              18.55
+            ],
+            [
+              73.84,
+              18.49
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "id": "devgaon",
+      "label": "Devgaon Gram Panchayat",
+      "mapLabel": "Devgaon",
+      "kind": "Gram Panchayat",
+      "boundary": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              73.75,
+              18.44
+            ],
+            [
+              73.84,
+              18.44
+            ],
+            [
+              73.84,
+              18.49
+            ],
+            [
+              73.75,
+              18.49
+            ],
+            [
+              73.75,
+              18.44
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "id": "navapur",
+      "label": "Navapur Gram Panchayat",
+      "mapLabel": "Navapur",
+      "kind": "Gram Panchayat",
+      "boundary": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              73.91,
+              18.55
+            ],
+            [
+              74.0,
+              18.55
+            ],
+            [
+              74.0,
+              18.61
+            ],
+            [
+              73.91,
+              18.61
+            ],
+            [
+              73.91,
+              18.55
+            ]
+          ]
+        ]
+      }
+    }
+  ],
+  "desks": [
+    {
+      "id": "municipal",
+      "label": "Suryanagar Municipal Office",
+      "area": "city"
+    },
+    {
+      "id": "devgaon",
+      "label": "Devgaon Panchayat Office",
+      "area": "devgaon"
+    },
+    {
+      "id": "navapur",
+      "label": "Navapur Panchayat Office",
+      "area": "navapur"
+    },
+    {
+      "id": "district",
+      "label": "District Review Desk",
+      "area": null
+    }
+  ],
+  "rules": [
+    {
+      "area": "city",
+      "category": "waste",
+      "desk": "municipal"
+    },
+    {
+      "area": "city",
+      "category": "lights",
+      "desk": "municipal"
+    },
+    {
+      "area": "city",
+      "category": "drainage",
+      "desk": "municipal"
+    },
+    {
+      "area": "devgaon",
+      "category": "waste",
+      "desk": "devgaon"
+    },
+    {
+      "area": "devgaon",
+      "category": "lights",
+      "desk": "devgaon"
+    },
+    {
+      "area": "devgaon",
+      "category": "drainage",
+      "desk": "devgaon"
+    },
+    {
+      "area": "navapur",
+      "category": "waste",
+      "desk": "navapur"
+    },
+    {
+      "area": "navapur",
+      "category": "lights",
+      "desk": "navapur"
+    },
+    {
+      "area": "navapur",
+      "category": "drainage",
+      "desk": "navapur"
+    }
+  ]
+}

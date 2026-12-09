@@ -1,0 +1,104 @@
+{
+  "id": "district-pilot-proposal",
+  "version": "draft-01",
+  "mode": "proposed",
+  "district": "Replace with partner district",
+  "reviewDesk": "district-review",
+  "areas": [
+    {
+      "id": "municipality-ward",
+      "label": "Replace with official ward name",
+      "mapLabel": "Pilot ward",
+      "kind": "Ward",
+      "boundary": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              76.1,
+              19.1
+            ],
+            [
+              76.12,
+              19.1
+            ],
+            [
+              76.12,
+              19.12
+            ],
+            [
+              76.1,
+              19.12
+            ],
+            [
+              76.1,
+              19.1
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "id": "village-panchayat",
+      "label": "Replace with Gram Panchayat name",
+      "mapLabel": "Pilot panchayat",
+      "kind": "Gram Panchayat",
+      "boundary": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              76.13,
+              19.12
+            ],
+            [
+              76.15,
+              19.12
+            ],
+            [
+              76.15,
+              19.14
+            ],
+            [
+              76.13,
+              19.14
+            ],
+            [
+              76.13,
+              19.12
+            ]
+          ]
+        ]
+      }
+    }
+  ],
+  "desks": [
+    {
+      "id": "municipal-works",
+      "label": "Proposed municipal works desk",
+      "area": "municipality-ward"
+    },
+    {
+      "id": "panchayat-office",
+      "label": "Proposed panchayat office",
+      "area": "village-panchayat"
+    },
+    {
+      "id": "district-review",
+      "label": "Proposed district review desk",
+      "area": null
+    }
+  ],
+  "rules": [
+    {
+      "area": "municipality-ward",
+      "category": "lights",
+      "desk": "municipal-works"
+    },
+    {
+      "area": "village-panchayat",
+      "category": "waste",
+      "desk": "panchayat-office"
+    }
+  ]
+}
