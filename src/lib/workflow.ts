@@ -29,14 +29,14 @@ export function citizenActions(status: Status) {
   return Object.keys(citizenTransitions[status] ?? {}) as CitizenUpdate['action'][];
 }
 
-export function officerTransition(status: Status, action: OfficerUpdate['action'], target?: string) {
+export function officerTransition(status: Status, action: OfficerUpdate['action'], target?: string, review = reviewDesk) {
   const next = officerTransitions[status]?.[action];
   if (!next) throw new AppError(409, 'This action is unavailable for the current case status.');
-  return action === 'transfer' && target === reviewDesk ? 'review' : next;
+  return action === 'transfer' && target === review ? 'review' : next;
 }
 
-export function citizenTransition(status: Status, action: CitizenUpdate['action'], desk: string | null) {
+export function citizenTransition(status: Status, action: CitizenUpdate['action'], desk: string | null, review = reviewDesk) {
   const next = citizenTransitions[status]?.[action];
   if (!next) throw new AppError(409, 'This action is unavailable for the current case status.');
-  return action === 'provide_info' && desk !== reviewDesk ? 'in_progress' : next;
+  return action === 'provide_info' && desk !== review ? 'in_progress' : next;
 }

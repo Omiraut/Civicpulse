@@ -1,29 +1,29 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
-import { areas } from '@/lib/directory';
+import { usePilot } from './pilot-context';
 
 type Point = { lat: number; lng: number };
 
-const areaPolygons = {
-  type: 'FeatureCollection' as const,
-  features: areas.map(({ id, boundary }, index) => ({
-    type: 'Feature' as const,
-    properties: { id, color: ['#9ab8a1', '#b7c79d', '#9ebcc6'][index % 3] },
-    geometry: boundary,
-  })),
-};
-
-const mapBounds: [number, number, number, number] = [
-  Math.min(...areas.map(({ bounds }) => bounds[0])),
-  Math.min(...areas.map(({ bounds }) => bounds[1])),
-  Math.max(...areas.map(({ bounds }) => bounds[2])),
-  Math.max(...areas.map(({ bounds }) => bounds[3])),
-];
-
 export default function IncidentMap({ point, onSelect }: { point?: Point; onSelect: (point: Point) => void }) {
+  const { areas } = usePilot();
+  const areaPolygons = useMemo(() => ({
+    type: 'FeatureCollection' as const,
+    features: areas.map(({ id, boundary }, index) => ({
+      type: 'Feature' as const,
+      properties: { id, color: ['#9ab8a1', '#b7c79d', '#9ebcc6'][index % 3] },
+      geometry: boundary,
+    })),
+  }), [areas]);
+
+  const mapBounds = useMemo<[number, number, number, number]>(() => [
+    Math.min(...areas.map(({ bounds }) => bounds[0])),
+    Math.min(...areas.map(({ bounds }) => bounds[1])),
+    Math.max(...areas.map(({ bounds }) => bounds[2])),
+    Math.max(...areas.map(({ bounds }) => bounds[3])),
+   ], [areas]);
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<maplibregl.Map | null>(null);
   const marker = useRef<maplibregl.Marker | null>(null);
@@ -62,7 +62,7 @@ export default function IncidentMap({ point, onSelect }: { point?: Point; onSele
     } catch {
       setError(true);
     }
-  }, [onSelect]);
+  }, [onSelect, areas, areaPolygons, mapBounds]);
 
   useEffect(() => {
     if (!map.current) return;

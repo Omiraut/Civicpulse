@@ -87,3 +87,79 @@ CREATE TABLE IF NOT EXISTS pilot_catalog_revisions (
   catalog jsonb NOT NULL,
   applied_at timestamptz NOT NULL DEFAULT now()
 );
+
+CREATE TABLE IF NOT EXISTS staff_accounts (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  email text NOT NULL UNIQUE,
+  name text NOT NULL,
+  role text NOT NULL CHECK (role IN ('admin','officer')),
+  desk text,
+  duty text NOT NULL DEFAULT 'primary' CHECK (duty IN ('primary','backup')),
+  password_hash text,
+  invite_hash text UNIQUE,
+  invite_expires timestamptz,
+  active boolean NOT NULL DEFAULT true,
+  CHECK ((role = 'admin') = (desk IS NULL))
+);
+
+CREATE TABLE IF NOT EXISTS staff_sessions (
+  token_hash text PRIMARY KEY,
+  staff_id uuid NOT NULL REFERENCES staff_accounts(id),
+  expires_at timestamptz NOT NULL
+);
+CREATE INDEX IF NOT EXISTS staff_sessions_staff_idx ON staff_sessions(staff_id);
+
+CREATE TABLE IF NOT EXISTS staff_auth_attempts (
+  scope text PRIMARY KEY,
+  window_start timestamptz NOT NULL,
+  attempts integer NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS staff_audit (
+  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  staff_id uuid REFERENCES staff_accounts(id),
+  action text NOT NULL,
+  subject text,
+  at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS pilot_draft (
+  singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton),
+  catalog jsonb NOT NULL,
+  version integer NOT NULL DEFAULT 1
+);
+
+CREATE TABLE IF NOT EXISTS service_targets (
+  desk text NOT NULL,
+  category text NOT NULL,
+  acknowledgment_hours integer NOT NULL CHECK (acknowledgment_hours BETWEEN 1 AND 720),
+  resolution_hours integer NOT NULL CHECK (resolution_hours BETWEEN acknowledgment_hours AND 2160),
+  PRIMARY KEY (desk, category)
+);
+
+ALTER TABLE cases ADD COLUMN IF NOT EXISTS acknowledgment_due timestamptz;
+ALTER TABLE cases ADD COLUMN IF NOT EXISTS resolution_due timestamptz;
+ALTER TABLE cases ADD COLUMN IF NOT EXISTS acknowledged_at timestamptz;
+ALTER TABLE cases ADD COLUMN IF NOT EXISTS assisted_by uuid REFERENCES staff_accounts(id);
+ALTER TABLE cases ADD COLUMN IF NOT EXISTS authority_receipt text;
+ALTER TABLE cases ADD COLUMN IF NOT EXISTS notification_phone text;
+ALTER TABLE cases ADD COLUMN IF NOT EXISTS notification_channel text CHECK (notification_channel IN ('sms','whatsapp'));
+
+CREATE TABLE IF NOT EXISTS service_alerts (
+  case_id text NOT NULL REFERENCES cases(id),
+  desk text NOT NULL,
+  kind text NOT NULL CHECK (kind IN ('acknowledgment','resolution')),
+  level text NOT NULL CHECK (level IN ('reminder','escalation')),
+  due_at timestamptz NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (case_id, kind, level, due_at)
+);
+
+ALTER TABLE outbox ADD COLUMN IF NOT EXISTS status_snapshot text;
+ALTER TABLE outbox ADD COLUMN IF NOT EXISTS delivery_state text;
+ALTER TABLE outbox ADD COLUMN IF NOT EXISTS delivery_reference text;
+
+CREATE TABLE IF NOT EXISTS consumed_notification_grants (
+  token_hash text PRIMARY KEY,
+  used_at timestamptz NOT NULL DEFAULT now()
+);

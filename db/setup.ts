@@ -16,7 +16,7 @@ async function main() {
   try {
     await client.unsafe(await readFile(new URL('./schema.sql', import.meta.url), 'utf8'));
     await db.transaction(async (tx) => {
-      await applyPilotCatalog(tx);
+      await applyPilotCatalog(tx, pilot, true);
       const now = new Date();
       const demo = makeDemoData(now);
       for (const [index, item] of demo.entries()) {

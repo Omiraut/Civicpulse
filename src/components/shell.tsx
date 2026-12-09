@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { district } from '@/lib/directory';
+import { usePilot } from './pilot-context';
 import { usePathname } from 'next/navigation';
 import { Activity, ArrowUpRight, ClipboardList, FilePlus2, LayoutDashboard, MapPin, ShieldCheck } from 'lucide-react';
 
@@ -14,6 +14,7 @@ const links = [
 
 export function Shell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const { district } = usePilot();
   return <>
     <a className="skip" href="#main">Skip to content</a>
     <aside className="sidebar">
@@ -40,7 +41,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
       </header>
       <main id="main" className="content" tabIndex={-1}>{children}</main>
       <footer className="footer">
-        <span>© Civic Pulse · Demo pilot</span>
+        <span>© Civic Pulse · Demo pilot · <Link href="/staff">Staff sign-in</Link></span>
         <a href="tel:112">Emergency assistance · 112 <ArrowUpRight size={13} /></a>
       </footer>
     </div>

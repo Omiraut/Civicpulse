@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { areas, categories, departments } from './directory';
+import { categories, departments } from './directory';
 
 export const statuses = ['review', 'submitted', 'acknowledged', 'in_progress', 'needs_info', 'resolved', 'confirmed', 'reopened', 'referred', 'duplicate'] as const;
 export type Status = (typeof statuses)[number];
@@ -9,11 +9,12 @@ export const intake = z.object({
   description: z.string().trim().min(15, 'Describe the issue in at least 15 characters.').max(2000),
   category: z.enum(categories.map((item) => item.id)).optional(),
   department: z.enum(departments.map((item) => item.id)).optional(),
-  area: z.enum(areas.map((item) => item.id)).optional(),
+  area: z.string().regex(/^[a-z0-9][a-z0-9-]{0,23}$/).optional(),
   location: z.string().trim().max(160).optional(),
   coordinates: z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) }).optional(),
   image: image.optional(),
   notifications: z.boolean().default(false),
+  notificationToken: z.string().max(512).optional(),
 }).strict();
 export type Intake = z.infer<typeof intake>;
 
@@ -41,6 +42,7 @@ export const citizenUpdate = tracking.merge(update).extend({
 export const officerUpdate = update.extend({
   action: z.enum(['acknowledge', 'start', 'request_info', 'resolve', 'transfer', 'link_duplicate']),
   target: z.string().trim().max(24).optional(),
+  authorityReceipt: z.string().trim().min(1).max(120).optional(),
   proofReference: z.string().trim().max(120).optional(),
   proofImage: image.optional(),
 });
@@ -67,12 +69,14 @@ export type CaseView = {
   image?: string | null;
   reportedAt: string;
   officialReference: string | null;
+  authorityReceipt?: string | null;
+  deadlines?: { acknowledgment: string | null; resolution: string | null; acknowledged: boolean };
   duplicateOf: string | null;
   events: CaseEvent[];
 };
 
 export const filters = z.object({
-  area: z.enum(areas.map((item) => item.id)).optional(),
+  area: z.string().regex(/^[a-z0-9][a-z0-9-]{0,23}$/).optional(),
   category: z.enum(categories.filter(({ id }) => id !== 'police').map((item) => item.id)).optional(),
   days: z.enum(['7', '30', '90']).default('30'),
 });

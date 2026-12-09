@@ -4,14 +4,17 @@ import { useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { ArrowDownRight, ArrowRight, BarChart3, CheckCheck, ClipboardList, Clock3, Files, MapPin } from 'lucide-react';
-import { areas, categories } from '@/lib/directory';
+import { categories } from '@/lib/directory';
+import { usePilot, usePilotLabels } from './pilot-context';
 import type { Count, Summary } from '@/lib/contracts';
 import { api, ErrorMessage } from './shared';
 
 const chartDate = (date: string) => new Intl.DateTimeFormat('en-IN', { month: 'short', day: 'numeric', timeZone: 'UTC' }).format(new Date(date));
 const formatCount = (value: Count) => value === null ? '—' : value.toLocaleString('en-IN');
 
-export function Dashboard({ initial, selected }: { initial: Summary; selected: { area?: string; category?: string; days: string } }) {
+export function Dashboard({ initial, selected, hotspots }: { initial: Summary; hotspots: { area: string; category: string; incidents: number }[]; selected: { area?: string; category?: string; days: string } }) {
+  const { areas } = usePilot();
+  const { areaLabel } = usePilotLabels();
   const [summary, setSummary] = useState(initial);
   const [period, setPeriod] = useState(selected.days);
   const [loading, setLoading] = useState(false);
@@ -121,6 +124,13 @@ export function Dashboard({ initial, selected }: { initial: Summary; selected: {
           </dl>
         </section>
       </div>
+      {!!hotspots.length && <section className="panel secondary-analytics">
+        <div className="panel-heading"><h3>Recurring service issues</h3><p>Area and category groups with at least five distinct incidents over the last 30 days.</p></div>
+        <dl className="breakdown">{hotspots.map((entry) => <div key={entry.area+'/'+entry.category}>
+          <dt>{areaLabel(entry.area)}<small>{categories.find(({id}) => id===entry.category)?.label}</small></dt>
+          <dd>{entry.incidents}</dd>
+        </div>)}</dl>
+      </section>}
       <p className="data-note"><ArrowDownRight size={15} /> Demo coverage includes {areas.length} configured areas. Small counts and sensitive categories are withheld.</p>
       {summary.updatedAt && <p className="data-note">Last refreshed {chartDate(summary.updatedAt)} · {summary.updatedAt.slice(11, 16)} UTC</p>}
     </section>

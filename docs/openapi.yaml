@@ -165,6 +165,7 @@ paths:
                 action: { enum: [acknowledge, start, request_info, resolve, transfer, link_duplicate] }
                 version: { type: integer, minimum: 1 }
                 note: { type: string, maxLength: 1000 }
+                authorityReceipt: { type: string, maxLength: 120 }
                 proofReference: { type: string, maxLength: 120 }
                 proofImage: { $ref: '#/components/schemas/Image' }
                 target: { type: string, description: Destination desk or original case ID }
@@ -194,6 +195,134 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Summary' }
         '400': { $ref: '#/components/responses/Error' }
+  /staff/session:
+    get:
+      summary: Read the current staff session
+      responses:
+        '200': { description: Staff account record or null }
+    post:
+      summary: Authenticate a staff account
+      responses:
+        '200': { description: Staff record and HttpOnly session cookie }
+        '401': { description: Invalid credentials }
+        '429': { description: Temporary attempt limit }
+    delete:
+      summary: Revoke the current staff session
+      responses:
+        '204': { description: Signed out }
+  /staff/accept:
+    post:
+      summary: Redeem a single-use invitation and set a password
+      responses:
+        '200': { description: Activated staff account and session cookie }
+        '404': { description: Invalid, expired, or redeemed invitation }
+  /cases/assisted:
+    post:
+      summary: Submit a resident report under an authenticated staff account
+      description: Uses the normal intake payload and Idempotency-Key header. The action is written to the staff audit log.
+      responses:
+        '201': { description: Civic Pulse case and private tracking code }
+        '401': { description: Staff sign-in required }
+  /admin/catalog:
+    get:
+      summary: Read the working catalog draft
+      responses:
+        '200': { description: Catalog and optimistic-lock version }
+    post:
+      summary: Validate and save a versioned catalog draft
+      responses:
+        '200': { description: Saved draft and updated optimistic-lock version }
+        '409': { description: Stale update }
+  /admin/catalog/preview:
+    post:
+      summary: Test a description and area against the saved draft
+      responses:
+        '200': { description: Draft route result }
+  /admin/catalog/publish:
+    post:
+      summary: Validate geometry and activate a saved exercise revision
+      responses:
+        '200': { description: Published revision }
+        '409': { description: Stale draft or conflicting revision }
+  /admin/staff:
+    get:
+      summary: List district staff accounts and desk assignments
+      responses:
+        '200': { description: Account roster }
+    post:
+      summary: Issue a single-use staff invitation
+      responses:
+        '201': { description: Private invitation code }
+  /admin/staff/{id}:
+    delete:
+      summary: Deactivate an account and revoke its sessions
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '204': { description: Account deactivated }
+  /admin/audit:
+    get:
+      summary: List recent staff activity
+      responses:
+        '200': { description: Recent authorized activity }
+  /admin/targets:
+    get:
+      summary: List deadline targets by desk and case category
+      responses:
+        '200': { description: Service targets }
+    post:
+      summary: Save acknowledgment and resolution hours for a desk and category
+      responses:
+        '200': { description: Updated targets, applied when a case is assigned }
+  /admin/alerts:
+    get:
+      summary: List current district reminders and escalations
+      responses:
+        '200': { description: District alerts }
+  /admin/reports:
+    get:
+      summary: Export a monthly district CSV report
+      parameters:
+        - { in: query, name: month, required: true, schema: { type: string, pattern: '^20[0-9]{2}-(0[1-9]|1[0-2])$' } }
+      responses:
+        '200': { description: Grouped monthly CSV }
+  /officer/alerts:
+    get:
+      summary: List alerts for the officer's desk or district review role
+      responses:
+        '200': { description: Authorized alerts }
+  /officer/similar/{id}:
+    get:
+      summary: Suggest case IDs for duplicate review within an authorized desk
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Candidate IDs, statuses, and approximate distances }
+  /public/hotspots:
+    get:
+      summary: Show area and category groups with five or more incidents
+      responses:
+        '200': { description: Civic aggregates for the last 30 days, excluding pins and case IDs }
+  /notifications/channels:
+    get:
+      summary: List configured citizen message channels
+      responses:
+        '200': { description: Enabled channels, or an empty list during simulation }
+  /notifications/start:
+    post:
+      summary: Request SMS verification for a phone number
+      responses:
+        '200': { description: Verification requested }
+  /notifications/verify:
+    post:
+      summary: Verify an SMS code and return a short-lived one-time opt-in grant
+      responses:
+        '200': { description: Notification grant }
+  /notifications/stop:
+    post:
+      summary: Stop notifications using the Civic Pulse ID and private tracking code
+      responses:
+        '200': { description: Updates stopped }
 components:
   securitySchemes:
     demoDesk:
@@ -300,6 +429,7 @@ components:
             lng: { type: number, minimum: -180, maximum: 180 }
         image: { $ref: '#/components/schemas/Image' }
         notifications: { type: boolean, default: false }
+        notificationToken: { type: string, maxLength: 512 }
     Route:
       type: object
       required: [kind, category, area, desk, reason, version]
@@ -330,6 +460,7 @@ components:
             - type: 'null'
         reportedAt: { type: string, format: date-time }
         officialReference: { type: [string, 'null'] }
+        authorityReceipt: { type: [string, 'null'] }
         duplicateOf: { type: [string, 'null'] }
         events:
           type: array

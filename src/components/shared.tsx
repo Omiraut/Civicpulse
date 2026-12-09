@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useSyncExternalStore, type ChangeEvent, type ReactNode } from 'react';
 import { ArrowUpRight, Check, Clock3, FileImage, Info, ShieldCheck } from 'lucide-react';
-import { areas, categories, desks, statusLabels } from '@/lib/directory';
+import { usePilotLabels } from './pilot-context';
+import { categories, statusLabels } from '@/lib/directory';
 import type { CaseView, Route, Status } from '@/lib/contracts';
 
 const subscribeToHydration = () => () => undefined;
@@ -45,12 +46,11 @@ export function StatusBadge({ status }: { status: Status }) {
   return <span className={`status-badge status-${status}`}><span />{statusLabels[status]}</span>;
 }
 
-export const areaLabel = (id: string | null) => areas.find((area) => area.id === id)?.label ?? 'Area pending review';
 export const categoryLabel = (id: string) => categories.find((category) => category.id === id)?.label ?? 'Other';
-export const deskLabel = (id: string | null) => desks.find((desk) => desk.id === id)?.label ?? 'Official filing channel';
 export const dateLabel = (date: string) => new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' }).format(new Date(date));
 
 export function RoutingNotice({ route }: { route: Route }) {
+  const { deskLabel } = usePilotLabels();
   return <Notice kind={route.kind === 'assigned' ? 'success' : 'info'}>
     <strong>{route.kind === 'assigned' ? deskLabel(route.desk) : route.kind === 'review' ? 'District review required' : 'File with the official authority'}</strong>
     <p>{route.reason}</p>
@@ -59,6 +59,7 @@ export function RoutingNotice({ route }: { route: Route }) {
 }
 
 export function CaseTimeline({ item }: { item: CaseView }) {
+  const { areaLabel, deskLabel } = usePilotLabels();
   return <section className="panel case-detail">
     <header className="case-header"><div><p className="eyebrow">CASE {item.id}</p><h2>{categoryLabel(item.category)}</h2></div><StatusBadge status={item.status} /></header>
     <p className="case-description">{item.description}</p>
@@ -66,6 +67,7 @@ export function CaseTimeline({ item }: { item: CaseView }) {
     <dl className="case-meta">
       <div><dt>Incident location</dt><dd>{areaLabel(item.area)}{item.location && <small>{item.location}</small>}</dd></div>
       <div><dt>Assigned authority</dt><dd>{deskLabel(item.desk)}</dd></div>
+      {item.authorityReceipt && <div><dt>Authority receipt</dt><dd>{item.authorityReceipt}</dd></div>}
       {item.officialReference && <div><dt>Reference supplied by citizen</dt><dd>{item.officialReference}</dd></div>}
     </dl>
     {item.route.kind === 'referral' && <RoutingNotice route={item.route} />}

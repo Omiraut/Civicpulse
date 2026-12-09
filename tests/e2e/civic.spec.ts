@@ -131,3 +131,100 @@ test('district desk corrects a location and links a duplicate at the receiving o
   expect(linked.status()).toBe(200);
   expect(await linked.json()).toMatchObject({ duplicateOf: existing.id, status: 'duplicate' });
 });
+
+test('citizen can switch to Marathi and restore a local draft', async ({ page }) => {
+  await page.goto('/report?lang=mr', { waitUntil:'networkidle' });
+  await expect(page.getByRole('heading',{ name:'तक्रार नोंदवा' })).toBeVisible();
+  await page.locator('#description').fill('वाचनालयाजवळ दोन पथदिवे बंद आहेत.');
+  await page.getByRole('button',{ name:'या उपकरणावर मसुदा जतन करा' }).click();
+  await page.reload({ waitUntil:'networkidle' });
+  await page.getByRole('button',{ name:'मसुदा उघडा' }).click();
+  await expect(page.locator('#description')).toHaveValue('वाचनालयाजवळ दोन पथदिवे बंद आहेत.');
+});
+
+test('duplicate suggestions stay scoped to the authorized desk', async ({ request }) => {
+  const data = { description:'The demo streetlight has stopped working.', category:'lights',area:'city',location:`Demo lane ${randomUUID()}` };
+  const first=await request.post('/api/v1/cases',{headers:{'idempotency-key':randomUUID()},data});
+  const second=await request.post('/api/v1/cases',{headers:{'idempotency-key':randomUUID()},data});
+  expect(first.status()).toBe(201);expect(second.status()).toBe(201);
+  const a=await first.json(), b=await second.json();
+  await request.post('/api/v1/demo/session',{data:{desk:'devgaon'}});
+  expect(await (await request.get(`/api/v1/officer/similar/${a.case.id}`)).json()).toEqual([]);
+  await request.post('/api/v1/demo/session',{data:{desk:'municipal'}});
+  expect(await (await request.get(`/api/v1/officer/similar/${a.case.id}`)).json()).toEqual(
+    expect.arrayContaining([expect.objectContaining({id:b.case.id})]));
+});
+
+test('staff administer an exercise revision, accept an invitation and record a receipt', async ({ page, request, browser, isMobile }) => {
+  const email=process.env.CIVIC_TEST_ADMIN_EMAIL;
+  const password=process.env.CIVIC_TEST_ADMIN_PASSWORD;
+  test.skip(isMobile || !email || !password,'One desktop run uses a configured test administrator.');
+  const origin=process.env.CIVIC_TEST_URL ?? 'http://127.0.0.1:3000';
+  expect((await request.get('/api/v1/admin/staff')).status()).toBe(403);
+  await page.goto('/staff',{waitUntil:'networkidle'});
+  await page.getByLabel('Work email').fill(email!);
+  await page.getByLabel('Password',{exact:true}).fill(password!);
+  await page.getByRole('button',{name:'Sign in',exact:true}).click();
+  await expect(page.getByRole('heading',{name:'Pilot administration'})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Staff accounts'})).toBeVisible();
+  const admin=page.request;
+  const [activeReply,draftReply]=await Promise.all([admin.get('/api/v1/directory'),admin.get('/api/v1/admin/catalog')]);
+  const active=await activeReply.json(), original=await draftReply.json();
+  const candidate={...original.catalog,version:`test-${randomUUID().slice(0,8)}`};
+  const saved=await admin.post('/api/v1/admin/catalog',{data:{ version:original.version,catalog:candidate }});
+  expect(saved.status()).toBe(200);
+  const revised=await saved.json();
+  try {
+    const route=await admin.post('/api/v1/admin/catalog/preview',{data:{description:'The demo streetlight has stopped working.',area:'city'}});
+    expect(await route.json()).toMatchObject({desk:'municipal',version:candidate.version});
+    const published=await admin.post('/api/v1/admin/catalog/publish',{data:{version:revised.version}});
+    expect(published.status()).toBe(200);
+    await expect.poll(async()=> (await (await admin.get('/api/v1/directory')).json()).pilot.version).toBe(candidate.version);
+  } finally {
+    const oldCatalog={...original.catalog,version:active.pilot.version};
+    const reset=await admin.post('/api/v1/admin/catalog',{data:{version:revised.version,catalog:oldCatalog}});
+    expect(reset.status()).toBe(200);
+    expect((await admin.post('/api/v1/admin/catalog/publish',{data:{version:(await reset.json()).version}})).status()).toBe(200);
+  }
+  const target=await admin.post('/api/v1/admin/targets',{data:{desk:'municipal',category:'lights',acknowledgmentHours:24,resolutionHours:72}});
+  expect(target.status()).toBe(200);
+  const tokenResponse=await admin.post('/api/v1/admin/staff',{data:{
+    name:'Test desk officer',email:`civic-test-${randomUUID()}@example.com`,role:'officer',desk:'municipal',duty:'backup',
+  }});
+  expect(tokenResponse.status()).toBe(201);
+  const {token}=await tokenResponse.json();
+  const context=await browser.newContext({baseURL:origin});
+  const officer=context.request;
+  let staffId:string|undefined;
+  try {
+    const activated=await officer.post('/api/v1/staff/accept',{data:{token,password:'test-only-long-invitation-password!'}});
+    expect(activated.status()).toBe(200);
+    const account=await activated.json();staffId=account.id;
+    expect(account).toMatchObject({desk:'municipal',duty:'backup'});
+    expect((await officer.get('/api/v1/admin/staff')).status()).toBe(403);
+    const assisted=await officer.post('/api/v1/cases/assisted',{headers:{'idempotency-key':randomUUID()},data:{
+      description:'The demo streetlight has stopped working.',area:'city',category:'lights',
+    }});
+    expect(assisted.status()).toBe(201);
+    const receipt=await assisted.json();
+    expect(receipt.case.deadlines.acknowledgment).toBeTruthy();
+    const acknowledgment=await officer.patch(`/api/v1/officer/cases/${receipt.case.id}`,{data:{
+      version:receipt.case.version,action:'acknowledge',authorityReceipt:'MUNIC-TEST-42',
+    }});
+    expect(acknowledgment.status()).toBe(200);
+    expect(await acknowledgment.json()).toMatchObject({authorityReceipt:'MUNIC-TEST-42',deadlines:{acknowledged:true}});
+    const stopped=await request.post('/api/v1/notifications/stop',{data:{id:receipt.case.id,code:receipt.code}});
+    expect(stopped.status()).toBe(200);
+    const month=new Date().toISOString().slice(0,7);
+    const report=await admin.get(`/api/v1/admin/reports?month=${month}`);
+    expect(report.status()).toBe(200);
+    expect(await report.text()).toContain('median_ack_hours');
+    expect(await (await admin.get('/api/v1/admin/audit')).json()).toEqual(expect.arrayContaining([expect.objectContaining({action:'assisted_intake'})]));
+  } finally {
+    if (staffId) {
+      await admin.delete(`/api/v1/admin/staff/${staffId}`);
+      expect(await (await officer.get('/api/v1/staff/session')).json()).toBeNull();
+    }
+    await context.close();
+  }
+});

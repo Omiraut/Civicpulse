@@ -1,5 +1,5 @@
 import exercise from '../../pilot/catalog.json';
-import { parsePilot, areaBounds } from './pilot-catalog';
+import { parsePilot, areaBounds, type PilotCatalog } from './pilot-catalog';
 import { categories, departments } from './taxonomy';
 
 export { categories, departments } from './taxonomy';
@@ -11,14 +11,17 @@ export const { district, reviewDesk } = pilot;
 export const sampleTracking = pilot.id === 'suryanagar-exercise' && pilot.version === 'demo-2026-02'
   ? { id: 'CP-1042', code: 'DEMO42' }
   : null;
-export const desks = pilot.desks.map(({ id, label, area }) => ({ id, label, area }));
-export const areas = pilot.areas.map(({ id, label, mapLabel, kind, boundary }) => (
-  { id, label, mapLabel, kind, boundary, bounds: areaBounds(boundary) }
-));
-export const directory = {
-  district, areas, categories, departments, desks,
-  pilot: { id: pilot.id, version: pilot.version, mode: pilot.mode },
-};
+export function publicDirectory(catalog: PilotCatalog) {
+  const { district, reviewDesk } = catalog;
+  const desks = catalog.desks.map(({ id, label, area }) => ({ id, label, area }));
+  const areas = catalog.areas.map(({ id, label, mapLabel, kind, boundary }) => (
+    { id, label, mapLabel, kind, boundary, bounds: areaBounds(boundary) }
+  ));
+  return { district, reviewDesk, areas, categories, departments, desks,
+    pilot: { id: catalog.id, version: catalog.version, mode: catalog.mode } };
+}
+export const directory = publicDirectory(pilot);
+export const { areas, desks } = directory;
 
 export const statusLabels = {
   review: 'Awaiting review',

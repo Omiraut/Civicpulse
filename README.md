@@ -36,10 +36,11 @@ The sample tracking case is **CP-1042** with tracking code **DEMO42**. To exerci
 - [OpenAPI contract](docs/openapi.yaml)
 - [Database schema](db/schema.sql) and [demo fixtures](db/demo-data.ts)
 - [Test coverage and manual scenarios](docs/test-cases.md)
+- [Staff administration and operations](docs/pilot-operations.md)
 - [District pilot setup](docs/pilot-setup.md) and [proposed catalog template](pilot/proposal.example.json)
 - [Executive briefing](docs/civic-pulse-executive-briefing.pdf) and [meeting walkthrough](docs/executive-demo.md)
 
-The web application validates intake and updates with Zod. PostGIS matches a confirmed incident pin to the pilot boundaries. A database transaction records each change to the case, timeline, and notification outbox. The worker logs simulated notifications and periodically refreshes a set of public aggregates. Public queries read those aggregates without returning case identifiers, descriptions, or evidence.
+The web application validates intake and updates with Zod. PostGIS matches a confirmed incident pin to the pilot boundaries. A database transaction records each change to the case, timeline, and notification outbox. The worker supports optional verified SMS and WhatsApp delivery, logs default simulated notifications, and periodically refreshes a set of public aggregates. Public queries read those aggregates without returning case identifiers, descriptions, or evidence.
 
 ```sh
 pnpm typecheck
@@ -53,7 +54,7 @@ Playwright uses the running demo and writes synthetic cases. Set `CIVIC_TEST_URL
 
 ## Configure a pilot
 
-The running exercise reads [a versioned catalog](pilot/catalog.json). Prepare a separate proposed catalog for a prospective district using the proposal template. Check it without changing the running demo with `pnpm pilot:validate path/to/proposal.json`. Apply synthetic exercise revisions with `pnpm db:setup`, then rebuild and restart the app and worker. The pilot setup guide describes safe revisions and the review needed for a live deployment.
+The running exercise reads [a versioned catalog](pilot/catalog.json). Prepare a separate proposed catalog for a prospective district using the proposal template. Check it without changing the running demo with `pnpm pilot:validate path/to/proposal.json`. Use the staff administration workspace to preview and publish exercise revisions, or use the catalog file to initialize a database. The pilot setup guide describes safe revisions and the review needed for a live deployment.
 
 ## Live pilot boundaries
 

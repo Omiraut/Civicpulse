@@ -28,11 +28,12 @@ This check does not authenticate a document or grant authority approval. A catal
 
 ## Run or expand an exercise
 
-1. Edit [the exercise catalog](../pilot/catalog.json). Use synthetic names and records. Add a new area with its geometry, the desk that serves it, and explicitly approved **exercise** rules for the categories that desk should receive.
-2. Keep the stable pilot, area, and desk IDs. Bump the catalog version for every revision. Use a separate database when changing pilot IDs. Keep IDs referenced by existing cases so officers can continue to access their history.
-3. Run `pnpm pilot:validate` and `pnpm db:setup`. Setup validates polygon geometry in PostGIS, records the catalog revision, and applies the shapes in a database transaction. An existing revision with different content is rejected.
-4. Build and restart the web process and worker so both use the same catalog revision. New complaints are blocked while the web app and database catalog differ. Existing cases retain their routing details and timeline.
-5. Test a matching report for each live exercise rule, a conflicting area and pin, an ambiguous boundary, an unsupported category, and a review-desk transfer. The exercise uses synthetic reports, labeled demo access, and simulated WhatsApp.
+1. Open **Staff sign-in** and navigate to **Pilot administration**. Use the [exercise catalog](../pilot/catalog.json) as a reference. Add an area, its GeoJSON boundary, the receiving desk, and rules that match service ownership. Use only synthetic records in the exercise.
+2. Keep the stable pilot, area, and desk IDs. Assign a new revision for changed content, and retain IDs referenced by existing cases or active staff.
+3. Validate and save the draft, then preview a sample report. Publishing validates the geometry in PostGIS and activates the catalog revision in one transaction. The application uses the published directory immediately.
+4. Check a matching report, a conflicting area and pin, an ambiguous boundary, an unsupported category, and a review-desk transfer. Existing case assignments and their historical events remain in place.
+
+On a fresh installation, `pnpm db:setup` loads the bundled exercise catalog. On an existing deployment, setup preserves the revision already published through the administration workspace. See [Pilot operations](pilot-operations.md) for administrator setup and the limits of the exercise.
 
 ## Conditions for a live pilot
 

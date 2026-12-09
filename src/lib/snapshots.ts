@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
-import { areas, categories } from './directory';
+import { categories } from './directory';
+import { getActivePilot } from './pilot-store';
 import { db, type Transaction } from './db';
 import { summarize, type DailyFact } from './reporting';
 import type { Summary } from './contracts';
@@ -8,6 +9,7 @@ type Options = { days: string; area?: string; category?: string };
 const snapshotKey = (options: Options) => [options.days, options.area ?? '', options.category ?? ''].join('/');
 
 export async function refreshSummary(tx: Transaction) {
+  const { areas } = await getActivePilot(tx);
   const facts = await tx.execute<DailyFact>(sql`
     WITH roots AS (
       SELECT c.id, c.area, c.category, c.status, c.created_at,

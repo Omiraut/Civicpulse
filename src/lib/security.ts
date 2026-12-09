@@ -1,12 +1,11 @@
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
-import { desks } from './directory';
 import { AppError } from './workflow';
 
 export function sha256(value: string) {
   return createHash('sha256').update(value).digest('hex');
 }
 
-function sign(value: string) {
+export function sign(value: string) {
   const secret = process.env.CIVIC_DEMO_SECRET;
   if (!secret || secret.length < 32) throw new AppError(503, 'The demo session secret needs to be configured.');
   return createHmac('sha256', secret).update(value).digest('base64url');
@@ -20,7 +19,6 @@ export const deskCookie = 'civic_desk';
 export const sessionSeconds = 8 * 60 * 60;
 
 export function createDeskToken(desk: string) {
-  if (!desks.some((item) => item.id === desk)) throw new AppError(400, 'Select a demo desk.');
   const payload = `${desk}.${Math.floor(Date.now() / 1000) + sessionSeconds}`;
   return `${payload}.${sign(`desk:${payload}`)}`;
 }
@@ -28,7 +26,7 @@ export function createDeskToken(desk: string) {
 export function readDeskToken(token?: string) {
   if (token) {
     const [desk, expires, signature, extra] = token.split('.');
-    if (!extra && signature && Number(expires) > Date.now() / 1000 && desks.some((item) => item.id === desk)) {
+    if (!extra && signature && Number(expires) > Date.now() / 1000 && /^[a-z0-9][a-z0-9-]{0,23}$/.test(desk)) {
       const expected = Buffer.from(sign(`desk:${desk}.${expires}`));
       const received = Buffer.from(signature);
       if (expected.length === received.length && timingSafeEqual(expected, received)) return desk;

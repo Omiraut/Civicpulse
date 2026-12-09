@@ -262,3 +262,13 @@ textarea { resize: vertical; display: block; }
   .queue-row > svg { display: none; }
   .footer { flex-wrap: wrap; }
 }
+
+.operations-narrow { max-width: 48rem; }
+.operations-header { margin-bottom: 1rem; }
+.operations-grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 25rem), 1fr)); align-items: start; }
+.operations-grid form + form, .operation-block + .operation-block { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--border, #d8e2d6); }
+.operations-list { list-style: none; padding: 0; margin: .5rem 0; }
+.operations-list li { display: flex; align-items: flex-start; justify-content: space-between; gap: .75rem; padding: .6rem 0; border-bottom: 1px solid var(--border, #d8e2d6); overflow-wrap: anywhere; }
+.operations-list li small { display: block; margin-top: .2rem; }
+.operations-list code { overflow-wrap: anywhere; }
+.operations-narrow .field input, .operations-grid .field input { min-width: 0; }
